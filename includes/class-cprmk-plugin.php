@@ -140,8 +140,11 @@ final class CPRMK_Plugin {
 			return $current;
 		}
 
-		if ( isset( $input['api_key'] ) ) {
+		// The key is never printed back into the form: an empty field keeps it.
+		if ( isset( $input['api_key'] ) && '' !== trim( (string) $input['api_key'] ) ) {
 			$current['api_key'] = sanitize_text_field( $input['api_key'] );
+		} elseif ( ! empty( $input['remove_api_key'] ) ) {
+			$current['api_key'] = '';
 		}
 
 		if ( isset( $input['environment_id'] ) ) {
@@ -374,14 +377,24 @@ final class CPRMK_Plugin {
 		}
 
 		if ( $result['success'] ) {
+			$message = sprintf(
+				/* translators: 1: old path, 2: new URL. */
+				__( 'Redirect created in Kinsta: %1$s → %2$s', 'creative-passenger-redirect-manager-for-kinsta' ),
+				$result['from'],
+				$result['to']
+			);
+
+			if ( $result['chained'] ) {
+				$message .= ' ' . sprintf(
+					/* translators: %d: number of older redirect rules. */
+					_n( '%d older redirect now points straight to the new URL.', '%d older redirects now point straight to the new URL.', $result['chained'], 'creative-passenger-redirect-manager-for-kinsta' ),
+					$result['chained']
+				);
+			}
+
 			$notice = array(
 				'type'    => 'success',
-				'message' => sprintf(
-					/* translators: 1: old path, 2: new URL. */
-					__( 'Redirect created in Kinsta: %1$s → %2$s', 'creative-passenger-redirect-manager-for-kinsta' ),
-					$result['from'],
-					$result['to']
-				),
+				'message' => $message,
 			);
 		} else {
 			$notice = array(
@@ -404,10 +417,11 @@ final class CPRMK_Plugin {
 	 * New rules go to Kinsta in a single API call. When a rule already exists
 	 * for the old path, or for the new path (the slug was changed back), that
 	 * rule is updated instead: creating a new one would leave a duplicate or
-	 * a redirect loop.
+	 * a redirect loop. Older rules that pointed to the old path are pointed
+	 * straight at the new URL, so visitors never pass through a chain.
 	 *
 	 * @param array $items List of arrays with 'post' (WP_Post) and 'old_slug' keys.
-	 * @return array Per item, in input order: success, skipped, message, from and to.
+	 * @return array Per item, in input order: success, skipped, message, from, to and chained.
 	 */
 	public function create_slug_redirects( $items ) {
 		$domain    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
@@ -425,6 +439,8 @@ final class CPRMK_Plugin {
 			}
 		}
 
+		$targets = array();
+
 		foreach ( array_values( $items ) as $i => $item ) {
 			$old_path = $this->get_old_path( $item['post'], $item['old_slug'] );
 			$new_url  = (string) get_permalink( $item['post'] );
@@ -436,6 +452,7 @@ final class CPRMK_Plugin {
 				'message' => '',
 				'from'    => $old_path,
 				'to'      => $new_url,
+				'chained' => 0,
 			);
 
 			if ( '' === $old_path || '' === untrailingslashit( $old_path ) || untrailingslashit( $old_path ) === untrailingslashit( $new_path ) ) {
@@ -455,19 +472,47 @@ final class CPRMK_Plugin {
 			$loop_source = $this->api->rule_key( $this->build_source_regex( $new_path ), $domain );
 
 			if ( isset( $by_from[ $loop_source ] ) ) {
-				$updates[ $i ] = array( $by_from[ $loop_source ], $rule );
+				$updates[] = array( $i, $by_from[ $loop_source ], $rule, false );
 				unset( $by_from[ $loop_source ] );
 			} elseif ( isset( $by_from[ $same_source ] ) ) {
-				$updates[ $i ] = array( $by_from[ $same_source ], $rule );
+				$updates[] = array( $i, $by_from[ $same_source ], $rule, false );
 				unset( $by_from[ $same_source ] );
 			} else {
 				$new_rules[] = $rule;
 				$new_index[] = $i;
 			}
+
+			$targets[ untrailingslashit( $old_path ) ] = array( $i, $new_url );
+		}
+
+		// Rules that end on a path that now redirects get the final URL instead.
+		foreach ( $by_from as $rule ) {
+			if ( ( $rule['domain'] ?? '' ) !== $domain || ! isset( $rule['to'] ) ) {
+				continue;
+			}
+
+			$to_host = wp_parse_url( $rule['to'], PHP_URL_HOST );
+			$to_path = untrailingslashit( (string) wp_parse_url( $rule['to'], PHP_URL_PATH ) );
+
+			if ( ( null !== $to_host && $to_host !== $domain ) || ! isset( $targets[ $to_path ] ) ) {
+				continue;
+			}
+
+			list( $i, $final_url ) = $targets[ $to_path ];
+
+			$updated_rule       = $rule;
+			$updated_rule['to'] = $final_url;
+			unset( $updated_rule['created_at'] );
+
+			$updates[] = array( $i, $rule, $updated_rule, true );
 		}
 
 		if ( $new_rules ) {
-			$created = $this->api->create_redirects( $new_rules );
+			$created = $this->with_retry(
+				function () use ( $new_rules ) {
+					return $this->api->create_redirects( $new_rules );
+				}
+			);
 
 			foreach ( $new_index as $i ) {
 				$results[ $i ]['success'] = $created['success'];
@@ -475,14 +520,47 @@ final class CPRMK_Plugin {
 			}
 		}
 
-		foreach ( $updates as $i => $pair ) {
-			$updated = $this->api->update_redirect( $pair[0], $pair[1] );
+		foreach ( $updates as $update ) {
+			list( $i, $old_rule, $new_rule, $is_chain ) = $update;
+
+			$updated = $this->with_retry(
+				function () use ( $old_rule, $new_rule ) {
+					return $this->api->update_redirect( $old_rule, $new_rule );
+				}
+			);
+
+			if ( $is_chain ) {
+				// A failed chain fix leaves a working two-step redirect, so it never fails the item.
+				$results[ $i ]['chained'] += $updated['success'] ? 1 : 0;
+				continue;
+			}
 
 			$results[ $i ]['success'] = $updated['success'];
 			$results[ $i ]['message'] = $updated['message'];
 		}
 
 		return $results;
+	}
+
+	/**
+	 * Runs a Kinsta API call, retrying while an earlier change is still deploying.
+	 *
+	 * Kinsta applies rule changes asynchronously and can reject a change that
+	 * follows the previous one too quickly.
+	 *
+	 * @param callable $call Function returning an array with a 'success' key.
+	 * @return array{success:bool,message:string} Result of the last attempt.
+	 */
+	private function with_retry( $call ) {
+		for ( $attempt = 1; ; $attempt++ ) {
+			$result = $call();
+
+			if ( $result['success'] || $attempt >= 3 ) {
+				return $result;
+			}
+
+			sleep( 2 );
+		}
 	}
 
 	/**

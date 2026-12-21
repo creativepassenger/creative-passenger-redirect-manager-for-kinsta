@@ -99,11 +99,11 @@ The plugin uses the first key it finds, in this order: the `KINSTA_API_KEY` envi
 
 = 1.0.0 =
 * Initial public release.
-* Automatic 301 redirects on slug changes (block editor, classic editor and Quick Edit), correct for every permalink structure. Changing a slug back updates the existing rule instead of creating a redirect loop.
+* Automatic 301 redirects on slug changes (block editor, classic editor and Quick Edit), correct for every permalink structure. Changing a slug back updates the existing rule instead of creating a redirect loop. Older redirects are pointed straight at the new URL, so visitors never pass through a redirect chain.
 * Full redirect management in the native list-table layout: add, edit, sortable and paginated lists, native bulk actions, live search, a per-page Screen Option and CSV export.
 * Bulk deletes run as a single Kinsta API call and automatically remove duplicate rules with the same source path.
 * Convert existing WordPress `_wp_old_slug` redirects to Kinsta server-level redirects; bulk conversions run as a single Kinsta API call.
-* API key management via the WordPress Connectors screen, environment variable, PHP constant or plugin settings.
+* API key management via the WordPress Connectors screen, environment variable, PHP constant or plugin settings. A key saved in the plugin settings is never printed back into the page.
 * WordPress Abilities (create, list, delete redirects) for REST/CLI/AI-agent automation.
 * Optional WordPress fallback mode and configurable notice duration.
 * In-editor snackbar confirmation when a slug change creates a redirect in the block editor.

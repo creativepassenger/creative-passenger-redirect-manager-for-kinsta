@@ -270,13 +270,11 @@ class CPRMK_Admin {
 			$per_page = 25;
 		}
 
-		$external_key = in_array( $this->api->get_api_key_source(), array( 'env', 'constant', 'connector' ), true );
-
 		return array(
 			'nonces'         => $nonces,
 			'noticeDuration' => (int) $settings['notice_duration'],
 			'perPage'        => $per_page,
-			'externalKey'    => $external_key,
+			'hasKey'         => '' !== $this->api->get_api_key(),
 			'i18n'           => array(
 				'dismiss'             => __( 'Dismiss this notice.', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'item'                => __( 'item', 'creative-passenger-redirect-manager-for-kinsta' ),
@@ -599,8 +597,9 @@ class CPRMK_Admin {
 	 * @return void
 	 */
 	private function render_settings_tab() {
-		$settings   = cprmk_get_settings();
-		$key_source = $this->api->get_api_key_source();
+		$settings      = cprmk_get_settings();
+		$key_source    = $this->api->get_api_key_source();
+		$has_saved_key = is_string( $settings['api_key'] ) && '' !== $settings['api_key'];
 
 		$source_labels = array(
 			'env'       => __( 'the KINSTA_API_KEY environment variable', 'creative-passenger-redirect-manager-for-kinsta' ),
@@ -637,10 +636,28 @@ class CPRMK_Admin {
 						<input type="password"
 							id="api_key"
 							name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[api_key]"
-							value="<?php echo esc_attr( $settings['api_key'] ); ?>"
+							value=""
 							class="regular-text cprmk-clear-placeholder"
-							autocomplete="off"
-							placeholder="knt_xxxxxxxxxxxxxxxxxxxx">
+							autocomplete="new-password"
+							spellcheck="false"
+							placeholder="<?php echo esc_attr( $has_saved_key ? str_repeat( '•', 16 ) . substr( $settings['api_key'], -4 ) : 'knt_xxxxxxxxxxxxxxxxxxxx' ); ?>">
+						<?php if ( $has_saved_key ) : ?>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: %s: last four characters of the saved API key. */
+									esc_html__( 'A key ending in %s is saved. Leave the field empty to keep it, or enter a new key to replace it.', 'creative-passenger-redirect-manager-for-kinsta' ),
+									'<code>' . esc_html( substr( $settings['api_key'], -4 ) ) . '</code>'
+								);
+								?>
+							</p>
+							<p>
+								<label for="cprmk_remove_api_key">
+									<input type="checkbox" id="cprmk_remove_api_key" name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[remove_api_key]" value="1">
+									<?php esc_html_e( 'Remove the saved key', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
+								</label>
+							</p>
+						<?php endif; ?>
 						<p class="description">
 							<?php
 							printf(

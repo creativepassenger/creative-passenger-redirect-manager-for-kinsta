@@ -277,13 +277,14 @@
 		}
 
 		function updateTestButtonState() {
-			var hasKey = config.externalKey || '' !== $( '#api_key' ).val().trim();
+			var removing = $( '#cprmk_remove_api_key' ).is( ':checked' );
+			var hasKey = '' !== $( '#api_key' ).val().trim() || ( config.hasKey && ! removing );
 			var hasEnv = '' !== $( '#environment_id' ).val().trim();
 
 			$testButton.prop( 'disabled', ! ( hasKey && hasEnv ) );
 		}
 
-		$( '#api_key, #environment_id' ).on( 'input', updateTestButtonState );
+		$( '#api_key, #environment_id, #cprmk_remove_api_key' ).on( 'input change', updateTestButtonState );
 
 		$parseButton.on( 'click', function () {
 			var url = $( '#cprmk_kinsta_url' ).val();

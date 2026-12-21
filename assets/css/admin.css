@@ -1,0 +1,113 @@
+/**
+ * Creative Passenger Redirect Manager for Kinsta – admin styles.
+ *
+ * Uses the WordPress 7.1 design-token system (--wpds-*) where tokens are
+ * documented, with fallback values matching the classic admin palette so
+ * the screen renders identically on WordPress 7.0.
+ */
+
+/* Inline notices area. */
+#cprmk-inline-notices {
+	margin-top: 12px;
+}
+
+#cprmk-inline-notices .notice {
+	margin: 5px 0 15px;
+}
+
+/* Add-redirect form: core .card supplies the panel styling. */
+.cprmk-add-form.card {
+	max-width: 800px;
+}
+
+/* Parse URL row inside the Quick Setup card. */
+.cprmk-parse-wrapper {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin-top: 8px;
+}
+
+/* Example URL rendering. */
+.cprmk-url-example {
+	font-family: Consolas, Monaco, monospace;
+	font-size: 12px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	word-break: break-all;
+}
+
+.cprmk-uuid-bold {
+	font-weight: 700;
+	color: #2271b1;
+}
+
+.cprmk-edit-form-row input.regular-text {
+	width: 100%;
+}
+
+/* Table column widths. */
+#cprmk-kinsta-redirects .column-status,
+#cprmk-wp-redirects .column-post_type {
+	width: 10%;
+}
+
+#cprmk-kinsta-redirects .column-domain {
+	width: 15%;
+}
+
+#cprmk-kinsta-redirects .column-created_at,
+#cprmk-wp-redirects .column-modified {
+	width: 14%;
+}
+
+/* Busy row while a request is running (mirrors the core Plugins screen). */
+tr.cprmk-busy td,
+tr.cprmk-busy th {
+	opacity: 0.5;
+}
+
+tr.cprmk-busy .row-actions a {
+	pointer-events: none;
+}
+
+tr.cprmk-busy .spinner,
+.cprmk-edit-form-row .spinner,
+.cprmk-add-form .spinner {
+	float: none;
+	margin: 0 0 0 6px;
+	vertical-align: middle;
+}
+
+/* Info tab. */
+.cprmk-info {
+	margin-top: 20px;
+	max-width: 800px;
+}
+
+.cprmk-info h2 {
+	margin-top: 30px;
+}
+
+.cprmk-info h2:first-child {
+	margin-top: 0;
+}
+
+.cprmk-info-list {
+	list-style: disc;
+	margin-left: 20px;
+}
+
+/* Keep the tab underline only as wide as the tabs themselves, with 7px on the
+   right to mirror the part that sticks out left of the first tab.
+   The stylesheet only loads on the plugin screen, so no extra scoping is needed. */
+.nav-tab-wrapper {
+	display: inline-block;
+	padding-right: 7px;
+}
+
+/* Extra breathing space between the tab bar and the first line of content on the
+   tabs without a search box (Settings, Advanced, How It Works). */
+.cprmk-tab-headroom {
+	margin-top: 30px;
+}

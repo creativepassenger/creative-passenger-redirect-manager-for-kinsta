@@ -502,7 +502,6 @@ final class CPRMK_Plugin {
 
 			$updated_rule       = $rule;
 			$updated_rule['to'] = $final_url;
-			unset( $updated_rule['created_at'] );
 
 			$updates[] = array( $i, $rule, $updated_rule, true );
 		}

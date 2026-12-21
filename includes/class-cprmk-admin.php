@@ -310,6 +310,7 @@ class CPRMK_Admin {
 				'colStatus'           => __( 'Status Code', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'colDomain'           => __( 'Domain', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'colCreated'          => __( 'Created', 'creative-passenger-redirect-manager-for-kinsta' ),
+				'colUpdated'          => __( 'Updated', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'colOldSlug'          => __( 'From (Old Slug)', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'colCurrentUrl'       => __( 'To (Current URL)', 'creative-passenger-redirect-manager-for-kinsta' ),
 				'colPostType'         => __( 'Post Type', 'creative-passenger-redirect-manager-for-kinsta' ),

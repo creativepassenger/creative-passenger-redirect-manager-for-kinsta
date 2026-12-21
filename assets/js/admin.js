@@ -571,7 +571,7 @@
 					bVal = 'permanent' === b.type ? 301 : 302;
 				}
 
-				if ( 'created_at' === currentSort.column ) {
+				if ( 'created_at' === currentSort.column || 'updated_at' === currentSort.column ) {
 					aVal = parseInt( aVal, 10 ) || 0;
 					bVal = parseInt( bVal, 10 ) || 0;
 				}
@@ -720,7 +720,7 @@
 				'<option value="permanent" ' + ( 'permanent' === redirect.type ? 'selected' : '' ) + '>301</option>' +
 				'<option value="redirect" ' + ( 'redirect' === redirect.type ? 'selected' : '' ) + '>302</option>' +
 				'</select></td>' +
-				'<td colspan="2">' +
+				'<td colspan="3">' +
 				'<button type="button" class="button button-primary cprmk-save-edit" data-index="' + redirectIndex + '">' + escapeHtml( i18n.update ) + '</button> ' +
 				'<button type="button" class="button cprmk-cancel-edit">' + escapeHtml( i18n.cancel ) + '</button>' +
 				'</td>' +
@@ -903,20 +903,19 @@
 				sortableHeader( 'status', i18n.colStatus ) +
 				'<th scope="col" id="domain" class="manage-column column-domain">' + escapeHtml( i18n.colDomain ) + '</th>' +
 				sortableHeader( 'created_at', i18n.colCreated ) +
+				sortableHeader( 'updated_at', i18n.colUpdated ) +
 				'</tr>' +
 				'</thead>' +
 				'<tbody id="cprmk-redirects-tbody">';
 
 			if ( 0 === paginatedRedirects.length ) {
-				html += '<tr><td colspan="6">' + escapeHtml( i18n.noRedirects ) + '</td></tr>';
+				html += '<tr><td colspan="7">' + escapeHtml( i18n.noRedirects ) + '</td></tr>';
 			} else {
 				$.each( paginatedRedirects, function ( i, redirect ) {
 					var statusCode = 'permanent' === redirect.type ? '301' : '302';
 
-					var createdDate = '—';
-					if ( redirect.created_at ) {
-						createdDate = formatDate( new Date( redirect.created_at * 1000 ) );
-					}
+					var createdDate = redirect.created_at ? formatDate( new Date( redirect.created_at * 1000 ) ) : '—';
+					var updatedDate = redirect.updated_at ? formatDate( new Date( redirect.updated_at * 1000 ) ) : '—';
 
 					html +=
 						'<tr>' +
@@ -932,6 +931,7 @@
 						'<td class="column-status">' + escapeHtml( statusCode ) + '</td>' +
 						'<td class="column-domain">' + escapeHtml( redirect.domain ) + '</td>' +
 						'<td class="column-created_at">' + escapeHtml( createdDate ) + '</td>' +
+						'<td class="column-updated_at">' + escapeHtml( updatedDate ) + '</td>' +
 						'</tr>';
 				} );
 			}

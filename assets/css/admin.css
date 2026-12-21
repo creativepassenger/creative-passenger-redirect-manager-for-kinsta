@@ -57,8 +57,9 @@
 }
 
 #cprmk-kinsta-redirects .column-created_at,
+#cprmk-kinsta-redirects .column-updated_at,
 #cprmk-wp-redirects .column-modified {
-	width: 14%;
+	width: 12%;
 }
 
 /* Busy row while a request is running (mirrors the core Plugins screen). */

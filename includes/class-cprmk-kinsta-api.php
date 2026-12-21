@@ -170,7 +170,7 @@ class CPRMK_Kinsta_API {
 	 * @return array Rule containing only fields known to the Kinsta API.
 	 */
 	private function normalize_rule( $rule ) {
-		unset( $rule['created_at'] );
+		unset( $rule['created_at'], $rule['updated_at'] );
 
 		return $rule;
 	}
@@ -344,12 +344,8 @@ class CPRMK_Kinsta_API {
 			}
 		}
 
-		$unique_redirects    = array();
-		$redirect_timestamps = get_option( CPRMK_TIMESTAMPS_OPTION, array() );
-
-		if ( ! is_array( $redirect_timestamps ) ) {
-			$redirect_timestamps = array();
-		}
+		$unique_redirects = array();
+		$timestamps       = $this->get_timestamps();
 
 		foreach ( $all_rules as $rule ) {
 			if ( ! is_array( $rule ) || ! isset( $rule['from'] ) ) {
@@ -357,7 +353,8 @@ class CPRMK_Kinsta_API {
 			}
 
 			$key                = $this->rule_key( $rule['from'], $rule['domain'] ?? '' );
-			$rule['created_at'] = isset( $redirect_timestamps[ $key ] ) ? (int) $redirect_timestamps[ $key ] : 0;
+			$rule['created_at'] = $timestamps[ $key ]['created'] ?? 0;
+			$rule['updated_at'] = $timestamps[ $key ]['updated'] ?? 0;
 
 			$unique_redirects[ $key ] = $rule;
 		}
@@ -446,9 +443,14 @@ class CPRMK_Kinsta_API {
 		}
 
 		if ( $status_code >= 200 && $status_code < 300 ) {
+			$changes = array();
 			foreach ( $rules as $rule ) {
-				$this->store_redirect_timestamp( $rule['from'], $rule['domain'] );
+				$changes[ $this->rule_key( $rule['from'], $rule['domain'] ) ] = array(
+					'created' => time(),
+					'updated' => 0,
+				);
 			}
+			$this->save_timestamps( $changes );
 
 			$this->flush_cache();
 
@@ -501,8 +503,32 @@ class CPRMK_Kinsta_API {
 		$status_code = wp_remote_retrieve_response_code( $response );
 
 		if ( $status_code >= 200 && $status_code < 300 ) {
-			$this->remove_redirect_timestamp( $old_redirect['from'], $old_redirect['domain'] ?? '' );
-			$this->store_redirect_timestamp( $new_redirect['from'], $new_redirect['domain'] ?? '' );
+			// Same source: the same redirect got a new target. New source: a new redirect.
+			$old_key = $this->rule_key( $old_redirect['from'], $old_redirect['domain'] ?? '' );
+			$new_key = $this->rule_key( $new_redirect['from'], $new_redirect['domain'] ?? '' );
+
+			if ( $old_key === $new_key ) {
+				$known = $this->get_timestamps();
+
+				$this->save_timestamps(
+					array(
+						$new_key => array(
+							'created' => $known[ $new_key ]['created'] ?? 0,
+							'updated' => time(),
+						),
+					)
+				);
+			} else {
+				$this->save_timestamps(
+					array(
+						$old_key => null,
+						$new_key => array(
+							'created' => time(),
+							'updated' => 0,
+						),
+					)
+				);
+			}
 			$this->flush_cache();
 
 			return array(
@@ -664,9 +690,7 @@ class CPRMK_Kinsta_API {
 			);
 		}
 
-		foreach ( $pairs as $pair ) {
-			$this->remove_redirect_timestamp( $pair['from'], $pair['domain'] );
-		}
+		$this->save_timestamps( array_fill_keys( array_keys( $wanted ), null ) );
 
 		$this->flush_cache();
 
@@ -690,46 +714,50 @@ class CPRMK_Kinsta_API {
 	}
 
 	/**
-	 * Stores the creation timestamp of a redirect locally.
+	 * Returns the locally stored creation and update times of the rules.
 	 *
-	 * The Kinsta API does not expose creation dates, so the plugin keeps its
-	 * own registry keyed by the rule's source path and domain.
+	 * The Kinsta API does not expose these dates, so the plugin keeps its own
+	 * registry keyed by the rule's source pattern and domain. Entries written
+	 * by earlier versions hold only the creation time as an integer.
 	 *
-	 * @param string $from   Source path of the redirect.
-	 * @param string $domain Domain of the redirect.
-	 * @return void
+	 * @return array<string,array{created:int,updated:int}> Times per rule key.
 	 */
-	private function store_redirect_timestamp( $from, $domain ) {
-		$redirect_timestamps = get_option( CPRMK_TIMESTAMPS_OPTION, array() );
+	private function get_timestamps() {
+		$stored     = get_option( CPRMK_TIMESTAMPS_OPTION, array() );
+		$timestamps = array();
 
-		if ( ! is_array( $redirect_timestamps ) ) {
-			$redirect_timestamps = array();
+		if ( ! is_array( $stored ) ) {
+			return $timestamps;
 		}
 
-		$redirect_timestamps[ $this->rule_key( $from, $domain ) ] = time();
-
-		if ( false === get_option( CPRMK_TIMESTAMPS_OPTION ) ) {
-			add_option( CPRMK_TIMESTAMPS_OPTION, $redirect_timestamps, '', false );
-		} else {
-			update_option( CPRMK_TIMESTAMPS_OPTION, $redirect_timestamps, false );
+		foreach ( $stored as $key => $entry ) {
+			$timestamps[ $key ] = array(
+				'created' => is_array( $entry ) ? (int) ( $entry['created'] ?? 0 ) : (int) $entry,
+				'updated' => is_array( $entry ) ? (int) ( $entry['updated'] ?? 0 ) : 0,
+			);
 		}
+
+		return $timestamps;
 	}
 
 	/**
-	 * Removes the locally stored creation timestamp of a redirect.
+	 * Applies changes to the timestamp registry in one write.
 	 *
-	 * @param string $from   Source path of the redirect.
-	 * @param string $domain Domain of the redirect.
+	 * @param array $changes Rule key => times array, or null to remove the entry.
 	 * @return void
 	 */
-	private function remove_redirect_timestamp( $from, $domain ) {
-		$redirect_timestamps = get_option( CPRMK_TIMESTAMPS_OPTION, array() );
-		$redirect_key        = $this->rule_key( $from, $domain );
+	private function save_timestamps( $changes ) {
+		$timestamps = $this->get_timestamps();
 
-		if ( is_array( $redirect_timestamps ) && isset( $redirect_timestamps[ $redirect_key ] ) ) {
-			unset( $redirect_timestamps[ $redirect_key ] );
-			update_option( CPRMK_TIMESTAMPS_OPTION, $redirect_timestamps, false );
+		foreach ( $changes as $key => $times ) {
+			if ( null === $times ) {
+				unset( $timestamps[ $key ] );
+			} else {
+				$timestamps[ $key ] = $times;
+			}
 		}
+
+		update_option( CPRMK_TIMESTAMPS_OPTION, $timestamps, false );
 	}
 
 	/**

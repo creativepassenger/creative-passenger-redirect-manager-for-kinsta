@@ -576,7 +576,7 @@ final class CPRMK_Plugin {
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Meta/posts join has no core API equivalent; result is cached below.
 			$results = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT pm.post_id, pm.meta_value AS old_slug, p.post_type, p.post_modified
+					"SELECT pm.post_id, pm.meta_value AS old_slug, p.post_type
 					FROM {$wpdb->postmeta} pm
 					INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
 					WHERE pm.meta_key = %s
@@ -606,7 +606,7 @@ final class CPRMK_Plugin {
 				'from'      => $this->get_old_path( $post, $row->old_slug ),
 				'to'        => get_permalink( $post ),
 				'post_type' => $row->post_type,
-				'modified'  => $row->post_modified,
+				'modified'  => (int) get_post_modified_time( 'U', true, $post ),
 			);
 		}
 

@@ -121,9 +121,8 @@ class CPRMK_Admin {
 	/**
 	 * Enqueues the plugin stylesheet and script on its own settings page.
 	 *
-	 * The stylesheet declares the WordPress 7.1 `wp-theme` design-token
-	 * stylesheet as a dependency when it is available, so the plugin UI
-	 * follows the admin design system; every token has a fallback value.
+	 * The screen is built from core admin classes; the stylesheet only sets
+	 * the widths of the list-table columns that core does not know.
 	 *
 	 * @param string $hook Current admin page hook suffix.
 	 * @return void
@@ -135,19 +134,17 @@ class CPRMK_Admin {
 			return;
 		}
 
-		$style_deps = wp_style_is( 'wp-theme', 'registered' ) ? array( 'wp-theme' ) : array();
-
 		wp_enqueue_style(
 			'cprmk-admin',
 			CPRMK_PLUGIN_URL . 'assets/css/admin.css',
-			$style_deps,
+			array(),
 			CPRMK_VERSION
 		);
 
 		wp_enqueue_script(
 			'cprmk-admin',
 			CPRMK_PLUGIN_URL . 'assets/js/admin.js',
-			array( 'jquery', 'wp-a11y' ),
+			array( 'jquery', 'wp-a11y', 'wp-date' ),
 			CPRMK_VERSION,
 			true
 		);
@@ -487,50 +484,42 @@ class CPRMK_Admin {
 				<button type="button" class="button" id="cprmk-search-submit"><?php esc_html_e( 'Search Redirects', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
 			</p>
 
-			<div id="cprmk-add-redirect-form" class="card cprmk-add-form" hidden>
-				<h2><?php esc_html_e( 'Add New Redirect', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th scope="row"><label for="cprmk-new-from"><?php esc_html_e( 'From (Path)', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label></th>
-						<td>
-							<input type="text" id="cprmk-new-from" class="regular-text cprmk-clear-placeholder" placeholder="^/old-page/?$">
-							<p class="description">
-								<?php
-								echo wp_kses(
-									__( 'Use <strong>regex format</strong> for Kinsta redirects. Example: <code>^/old-page/?$</code>', 'creative-passenger-redirect-manager-for-kinsta' ),
-									array(
-										'strong' => array(),
-										'code'   => array(),
-									)
-								);
-								?>
-								<br>
-								<strong><?php esc_html_e( 'Regex explanation:', 'creative-passenger-redirect-manager-for-kinsta' ); ?></strong>
-								<code>^</code> = <?php esc_html_e( 'start of URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?>,
-								<code>/?</code> = <?php esc_html_e( 'optional trailing slash', 'creative-passenger-redirect-manager-for-kinsta' ); ?>,
-								<code>$</code> = <?php esc_html_e( 'end of URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
-							</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="cprmk-new-to"><?php esc_html_e( 'To (Full URL)', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label></th>
-						<td>
-							<input type="text" id="cprmk-new-to" class="regular-text cprmk-clear-placeholder" placeholder="https://<?php echo esc_attr( wp_parse_url( home_url(), PHP_URL_HOST ) ); ?>/new-page/">
-							<p class="description"><?php esc_html_e( 'Full URL including https://', 'creative-passenger-redirect-manager-for-kinsta' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="cprmk-new-type"><?php esc_html_e( 'Type', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label></th>
-						<td>
-							<select id="cprmk-new-type">
-								<option value="permanent"><?php esc_html_e( '301 - Permanent', 'creative-passenger-redirect-manager-for-kinsta' ); ?></option>
-								<option value="redirect"><?php esc_html_e( '302 - Temporary', 'creative-passenger-redirect-manager-for-kinsta' ); ?></option>
-							</select>
-						</td>
-					</tr>
-				</table>
-				<button type="button" class="button button-primary" id="cprmk-save-redirect"><?php esc_html_e( 'Save Redirect', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
-				<button type="button" class="button" id="cprmk-cancel-redirect"><?php esc_html_e( 'Cancel', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
+			<div id="cprmk-add-redirect-form" class="card" hidden>
+				<h2 class="title"><?php esc_html_e( 'Add New Redirect', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
+				<p>
+					<label for="cprmk-new-from"><?php esc_html_e( 'From (Path)', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label><br>
+					<input type="text" id="cprmk-new-from" class="widefat code" placeholder="^/old-page/?$" aria-describedby="cprmk-new-from-description">
+				</p>
+				<p class="description" id="cprmk-new-from-description">
+					<?php
+					echo wp_kses(
+						__( 'Use <strong>regex format</strong> for Kinsta redirects. Example: <code>^/old-page/?$</code>', 'creative-passenger-redirect-manager-for-kinsta' ),
+						array(
+							'strong' => array(),
+							'code'   => array(),
+						)
+					);
+					?>
+					<br>
+					<code>^</code> = <?php esc_html_e( 'start of URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?>,
+					<code>/?</code> = <?php esc_html_e( 'optional trailing slash', 'creative-passenger-redirect-manager-for-kinsta' ); ?>,
+					<code>$</code> = <?php esc_html_e( 'end of URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
+				</p>
+				<p>
+					<label for="cprmk-new-to"><?php esc_html_e( 'To (Full URL)', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label><br>
+					<input type="url" id="cprmk-new-to" class="widefat code" placeholder="https://<?php echo esc_attr( wp_parse_url( home_url(), PHP_URL_HOST ) ); ?>/new-page/">
+				</p>
+				<p>
+					<label for="cprmk-new-type"><?php esc_html_e( 'Type', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label><br>
+					<select id="cprmk-new-type">
+						<option value="permanent"><?php esc_html_e( '301 - Permanent', 'creative-passenger-redirect-manager-for-kinsta' ); ?></option>
+						<option value="redirect"><?php esc_html_e( '302 - Temporary', 'creative-passenger-redirect-manager-for-kinsta' ); ?></option>
+					</select>
+				</p>
+				<p class="submit">
+					<button type="button" class="button button-primary" id="cprmk-save-redirect"><?php esc_html_e( 'Save Redirect', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
+					<button type="button" class="button" id="cprmk-cancel-redirect"><?php esc_html_e( 'Cancel', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
+				</p>
 			</div>
 
 			<div class="tablenav top">
@@ -608,7 +597,7 @@ class CPRMK_Admin {
 			'connector' => __( 'the Kinsta connector on the Settings → Connectors screen', 'creative-passenger-redirect-manager-for-kinsta' ),
 		);
 		?>
-		<form method="post" action="options.php" class="cprmk-settings-form cprmk-tab-headroom">
+		<form method="post" action="options.php">
 			<?php settings_fields( CPRMK_SETTINGS_OPTION ); ?>
 			<input type="hidden" name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[_cprmk_form]" value="settings">
 
@@ -638,7 +627,7 @@ class CPRMK_Admin {
 							id="api_key"
 							name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[api_key]"
 							value=""
-							class="regular-text cprmk-clear-placeholder"
+							class="regular-text"
 							autocomplete="new-password"
 							spellcheck="false"
 							placeholder="<?php echo esc_attr( $has_saved_key ? str_repeat( '•', 16 ) . substr( $settings['api_key'], -4 ) : 'knt_xxxxxxxxxxxxxxxxxxxx' ); ?>">
@@ -688,24 +677,23 @@ class CPRMK_Admin {
 							id="environment_id"
 							name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[environment_id]"
 							value="<?php echo esc_attr( $settings['environment_id'] ); ?>"
-							class="regular-text cprmk-clear-placeholder"
+							class="regular-text"
 							placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
 						<p class="description">
 							<?php esc_html_e( 'The second UUID in your MyKinsta site URL (usually your Live environment)', 'creative-passenger-redirect-manager-for-kinsta' ); ?><br>
 							<?php esc_html_e( 'Example:', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
-							<span class="cprmk-url-example">https://my.kinsta.com/sites/details/xxxxxxxx/<span class="cprmk-uuid-bold">yyyyyyyy</span>?idCompany=zzzzzzzz</span><br>
+							<code>https://my.kinsta.com/sites/details/xxxxxxxx/<strong>yyyyyyyy</strong>?idCompany=zzzzzzzz</code><br>
 							<?php esc_html_e( 'Use the bold part (second UUID)', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
 						</p>
-						<div class="card cprmk-quick-setup">
-							<strong><?php esc_html_e( 'Quick Setup (Optional):', 'creative-passenger-redirect-manager-for-kinsta' ); ?></strong><br>
-							<div class="cprmk-parse-wrapper">
-								<label for="cprmk_kinsta_url" class="screen-reader-text"><?php esc_html_e( 'MyKinsta site URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?></label>
+						<div class="card">
+							<p>
+								<label for="cprmk_kinsta_url"><strong><?php esc_html_e( 'Quick Setup (Optional):', 'creative-passenger-redirect-manager-for-kinsta' ); ?></strong></label><br>
 								<input type="text"
 									id="cprmk_kinsta_url"
-									class="regular-text cprmk-clear-placeholder"
+									class="regular-text"
 									placeholder="https://my.kinsta.com/sites/details/...">
 								<button type="button" class="button" id="cprmk-parse-kinsta-url"><?php esc_html_e( 'Parse URL', 'creative-passenger-redirect-manager-for-kinsta' ); ?></button>
-							</div>
+							</p>
 							<p class="description">
 								<?php esc_html_e( 'Paste your full MyKinsta site URL here and click "Parse URL" to automatically extract the Environment ID', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
 							</p>
@@ -732,7 +720,7 @@ class CPRMK_Admin {
 	private function render_advanced_tab() {
 		$settings = cprmk_get_settings();
 		?>
-		<form method="post" action="options.php" class="cprmk-settings-form cprmk-tab-headroom">
+		<form method="post" action="options.php">
 			<?php settings_fields( CPRMK_SETTINGS_OPTION ); ?>
 			<input type="hidden" name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[_cprmk_form]" value="advanced">
 
@@ -818,9 +806,9 @@ class CPRMK_Admin {
 	 */
 	private function render_info_tab() {
 		?>
-		<div class="cprmk-info cprmk-tab-headroom">
+		<div>
 			<h2><?php esc_html_e( 'Automatic Redirect Creation', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
-			<ul class="cprmk-info-list">
+			<ul class="ul-disc">
 				<li><?php esc_html_e( 'When you change the slug of a post/page, a 301 redirect is automatically created', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 				<li><?php esc_html_e( 'Redirect creation runs in the background, so saving posts stays fast', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 				<li><?php esc_html_e( 'Works with both the regular post editor AND Quick Edit', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>

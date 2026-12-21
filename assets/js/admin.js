@@ -192,32 +192,33 @@
 	}
 
 	/**
-	 * Formats a JavaScript Date consistently as dd/mm/yyyy hh:mm.
+	 * Formats a Unix timestamp with the site's date and time format and timezone
+	 * (Settings → General).
 	 *
-	 * @param {Date} dateObj Date to format.
-	 * @return {string} Formatted date.
+	 * @param {number} timestamp Unix timestamp in seconds.
+	 * @return {string} Formatted date, or a dash when unknown.
 	 */
-	function formatDate( dateObj ) {
-		return dateObj
-			.toLocaleDateString( 'en-GB', {
-				year: 'numeric',
-				month: '2-digit',
-				day: '2-digit',
-				hour: '2-digit',
-				minute: '2-digit'
-			} )
-			.replace( ',', '' );
+	function formatDate( timestamp ) {
+		var seconds = parseInt( timestamp, 10 );
+
+		if ( ! seconds || ! window.wp || ! window.wp.date ) {
+			return '—';
+		}
+
+		var formats = window.wp.date.getSettings().formats;
+
+		return window.wp.date.dateI18n( formats.date + ' ' + formats.time, seconds * 1000 );
 	}
 
 	/**
-	 * Marks a table row as busy: fades it, locks its actions and shows a spinner.
+	 * Marks a table row as busy with the core spinner.
 	 *
 	 * @param {jQuery} $row Row element.
 	 */
 	function setRowBusy( $row ) {
 		$row.addClass( 'cprmk-busy' );
 		if ( ! $row.find( '.spinner' ).length ) {
-			$row.find( 'td' ).first().find( 'strong' ).first().after( ' <span class="spinner is-active"></span>' );
+			$row.find( 'td' ).first().prepend( '<span class="spinner is-active"></span>' );
 		}
 	}
 
@@ -232,15 +233,26 @@
 	}
 
 	/**
+	 * Whether the row of a clicked element is busy with a request.
+	 *
+	 * @param {Element} el Clicked element.
+	 * @return {boolean} True when the row is busy.
+	 */
+	function isRowBusy( el ) {
+		return $( el ).closest( 'tr' ).hasClass( 'cprmk-busy' );
+	}
+
+	/**
 	 * Builds the sortable-column header markup used by both tables.
 	 *
-	 * @param {string} id    Column id (doubles as the sort key).
-	 * @param {string} label Column label.
+	 * @param {string} id      Column id (doubles as the sort key).
+	 * @param {string} label   Column label.
+	 * @param {string} classes Extra column classes.
 	 * @return {string} Header cell HTML.
 	 */
-	function sortableHeader( id, label ) {
+	function sortableHeader( id, label, classes ) {
 		return (
-			'<th scope="col" id="' + escapeHtml( id ) + '" class="manage-column column-' + escapeHtml( id ) + ' sortable" abbr="' + escapeHtml( label ) + '">' +
+			'<th scope="col" id="' + escapeHtml( id ) + '" class="manage-column column-' + escapeHtml( id ) + ( classes ? ' ' + escapeHtml( classes ) : '' ) + ' sortable" abbr="' + escapeHtml( label ) + '">' +
 			'<a href="#">' +
 			'<span>' + escapeHtml( label ) + '</span>' +
 			'<span class="sorting-indicators">' +
@@ -250,19 +262,6 @@
 			'</a>' +
 			'</th>'
 		);
-	}
-
-	/**
-	 * Sets up the placeholder clearing behavior on focus.
-	 */
-	function initPlaceholders() {
-		$( document ).on( 'focus', '.cprmk-clear-placeholder', function () {
-			$( this ).data( 'placeholder', $( this ).attr( 'placeholder' ) );
-			$( this ).attr( 'placeholder', '' );
-		} );
-		$( document ).on( 'blur', '.cprmk-clear-placeholder', function () {
-			$( this ).attr( 'placeholder', $( this ).data( 'placeholder' ) );
-		} );
 	}
 
 	/**
@@ -609,7 +608,7 @@
 			}
 
 			var $button = $( this );
-			$button.prop( 'disabled', true ).text( i18n.saving ).after( ' <span class="spinner is-active"></span>' );
+			$button.prop( 'disabled', true ).addClass( 'updating-message' ).text( i18n.saving );
 			showProgressNotice( i18n.creating );
 
 			$.post(
@@ -637,8 +636,7 @@
 				} )
 				.always( function () {
 					clearProgressNotices();
-					$button.siblings( '.spinner' ).remove();
-					$button.prop( 'disabled', false ).text( i18n.saveRedirect );
+					$button.prop( 'disabled', false ).removeClass( 'updating-message' ).text( i18n.saveRedirect );
 				} );
 		} );
 
@@ -690,6 +688,9 @@
 
 		$( document ).on( 'click', '.cprmk-edit-redirect', function ( e ) {
 			e.preventDefault();
+			if ( isRowBusy( this ) ) {
+				return;
+			}
 			var from = $( this ).attr( 'data-from' );
 			var domain = $( this ).attr( 'data-domain' );
 
@@ -714,8 +715,8 @@
 			var html =
 				'<tr class="cprmk-edit-form-row">' +
 				'<td></td>' +
-				'<td><input type="text" class="regular-text" value="' + escapeHtml( redirect.from ) + '" id="cprmk-edit-from-' + redirectIndex + '"></td>' +
-				'<td><input type="text" class="regular-text" value="' + escapeHtml( redirect.to ) + '" id="cprmk-edit-to-' + redirectIndex + '"></td>' +
+				'<td><input type="text" class="widefat code" value="' + escapeHtml( redirect.from ) + '" id="cprmk-edit-from-' + redirectIndex + '"></td>' +
+				'<td><input type="text" class="widefat code" value="' + escapeHtml( redirect.to ) + '" id="cprmk-edit-to-' + redirectIndex + '"></td>' +
 				'<td><select id="cprmk-edit-type-' + redirectIndex + '">' +
 				'<option value="permanent" ' + ( 'permanent' === redirect.type ? 'selected' : '' ) + '>301</option>' +
 				'<option value="redirect" ' + ( 'redirect' === redirect.type ? 'selected' : '' ) + '>302</option>' +
@@ -740,7 +741,7 @@
 
 			var $button = $( this );
 			$button.closest( 'td' ).find( 'button' ).prop( 'disabled', true );
-			$button.text( i18n.saving ).after( ' <span class="spinner is-active"></span>' );
+			$button.addClass( 'updating-message' ).text( i18n.saving );
 			showProgressNotice( i18n.updating );
 
 			$.post(
@@ -770,9 +771,8 @@
 			} );
 
 			function resetButton() {
-				$button.closest( 'td' ).find( '.spinner' ).remove();
 				$button.closest( 'td' ).find( 'button' ).prop( 'disabled', false );
-				$button.text( i18n.update );
+				$button.removeClass( 'updating-message' ).text( i18n.update );
 			}
 		} );
 
@@ -783,6 +783,9 @@
 
 		$( document ).on( 'click', '.cprmk-delete-redirect', function ( e ) {
 			e.preventDefault();
+			if ( isRowBusy( this ) ) {
+				return;
+			}
 			if ( ! window.confirm( i18n.confirmDelete ) ) {
 				return;
 			}
@@ -902,8 +905,8 @@
 				sortableHeader( 'to', i18n.colTo ) +
 				sortableHeader( 'status', i18n.colStatus ) +
 				'<th scope="col" id="domain" class="manage-column column-domain">' + escapeHtml( i18n.colDomain ) + '</th>' +
-				sortableHeader( 'created_at', i18n.colCreated ) +
-				sortableHeader( 'updated_at', i18n.colUpdated ) +
+				sortableHeader( 'created_at', i18n.colCreated, 'column-date' ) +
+				sortableHeader( 'updated_at', i18n.colUpdated, 'column-date' ) +
 				'</tr>' +
 				'</thead>' +
 				'<tbody id="cprmk-redirects-tbody">';
@@ -914,8 +917,6 @@
 				$.each( paginatedRedirects, function ( i, redirect ) {
 					var statusCode = 'permanent' === redirect.type ? '301' : '302';
 
-					var createdDate = redirect.created_at ? formatDate( new Date( redirect.created_at * 1000 ) ) : '—';
-					var updatedDate = redirect.updated_at ? formatDate( new Date( redirect.updated_at * 1000 ) ) : '—';
 
 					html +=
 						'<tr>' +
@@ -930,8 +931,8 @@
 						'<td class="column-to">' + escapeHtml( redirect.to ) + '</td>' +
 						'<td class="column-status">' + escapeHtml( statusCode ) + '</td>' +
 						'<td class="column-domain">' + escapeHtml( redirect.domain ) + '</td>' +
-						'<td class="column-created_at">' + escapeHtml( createdDate ) + '</td>' +
-						'<td class="column-updated_at">' + escapeHtml( updatedDate ) + '</td>' +
+						'<td class="column-created_at column-date">' + escapeHtml( formatDate( redirect.created_at ) ) + '</td>' +
+						'<td class="column-updated_at column-date">' + escapeHtml( formatDate( redirect.updated_at ) ) + '</td>' +
 						'</tr>';
 				} );
 			}
@@ -1104,11 +1105,17 @@
 
 		$( document ).on( 'click', '.cprmk-convert-wp-redirect', function ( e ) {
 			e.preventDefault();
+			if ( isRowBusy( this ) ) {
+				return;
+			}
 			runWpAction( 'convert', $( this ) );
 		} );
 
 		$( document ).on( 'click', '.cprmk-delete-wp-redirect', function ( e ) {
 			e.preventDefault();
+			if ( isRowBusy( this ) ) {
+				return;
+			}
 			if ( window.confirm( i18n.confirmDeleteWp ) ) {
 				runWpAction( 'delete', $( this ) );
 			}
@@ -1197,7 +1204,7 @@
 				sortableHeader( 'from', i18n.colOldSlug ) +
 				sortableHeader( 'to', i18n.colCurrentUrl ) +
 				'<th scope="col" id="post_type" class="manage-column column-post_type">' + escapeHtml( i18n.colPostType ) + '</th>' +
-				sortableHeader( 'modified', i18n.colModified ) +
+				sortableHeader( 'modified', i18n.colModified, 'column-date' ) +
 				'</tr>' +
 				'</thead>' +
 				'<tbody id="cprmk-wp-redirects-tbody">';
@@ -1206,8 +1213,6 @@
 				html += '<tr><td colspan="5">' + escapeHtml( i18n.noWpRedirects ) + '</td></tr>';
 			} else {
 				$.each( paginatedRedirects, function ( i, redirect ) {
-					var formattedDate = formatDate( new Date( redirect.modified ) );
-
 					html +=
 						'<tr>' +
 						'<th scope="row" class="check-column"><input type="checkbox" class="cprmk-wp-redirect-checkbox" data-post-id="' + escapeHtml( redirect.post_id ) + '" data-old-slug="' + escapeHtml( redirect.old_slug ) + '"></th>' +
@@ -1220,7 +1225,7 @@
 						'</td>' +
 						'<td class="column-to"><code>' + escapeHtml( redirect.to ) + '</code></td>' +
 						'<td class="column-post_type">' + escapeHtml( redirect.post_type ) + '</td>' +
-						'<td class="column-modified">' + escapeHtml( formattedDate ) + '</td>' +
+						'<td class="column-modified column-date">' + escapeHtml( formatDate( redirect.modified ) ) + '</td>' +
 						'</tr>';
 				} );
 			}
@@ -1237,7 +1242,6 @@
 	}
 
 	$( function () {
-		initPlaceholders();
 		initPageNotices();
 		initSettingsTab();
 		initKinstaTab();

@@ -176,6 +176,70 @@ class CPRMK_Kinsta_API {
 	}
 
 	/**
+	 * Sanitizes a redirect rule and keeps only the fields the plugin uses.
+	 *
+	 * Applied to rules from the Kinsta API before they are cached, and to
+	 * rules sent back by the browser. The optional location fields are kept
+	 * because Kinsta needs them to recognize a location-based rule when it
+	 * is updated or deleted. Null means "all domains" or "all locations".
+	 *
+	 * @param mixed $rule Raw rule data.
+	 * @return array Sanitized rule.
+	 */
+	public function sanitize_rule( $rule ) {
+		$raw  = is_array( $rule ) ? $rule : array();
+		$rule = array_filter( $raw, 'is_scalar' );
+
+		$sanitized = array(
+			'domain' => isset( $rule['domain'] ) ? sanitize_text_field( $rule['domain'] ) : null,
+			'from'   => cprmk_sanitize_path( $rule['from'] ?? '' ),
+			'to'     => $this->sanitize_destination( (string) ( $rule['to'] ?? '' ) ),
+			'type'   => 'redirect' === ( $rule['type'] ?? '' ) ? 'redirect' : 'permanent',
+		);
+
+		foreach ( array( 'traffic_from_country', 'traffic_from_country_name', 'traffic_from_city', 'displayed_location' ) as $field ) {
+			if ( array_key_exists( $field, $raw ) ) {
+				$sanitized[ $field ] = isset( $rule[ $field ] ) ? sanitize_text_field( $rule[ $field ] ) : null;
+			}
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Sanitizes a redirect destination: a full URL or a relative path.
+	 *
+	 * The esc_url_raw() function puts http:// in front of a value without a
+	 * scheme or leading slash. That would no longer match the rule in Kinsta,
+	 * so such a value is sanitized as a path instead.
+	 *
+	 * @param string $destination Raw destination.
+	 * @return string Sanitized destination.
+	 */
+	private function sanitize_destination( $destination ) {
+		$destination = trim( $destination );
+
+		if ( '' !== $destination && ! preg_match( '~^[/?#]|:~', $destination ) ) {
+			return substr( esc_url_raw( '/' . $destination ), 1 );
+		}
+
+		return esc_url_raw( $destination );
+	}
+
+	/**
+	 * Reads the sanitized error message from a decoded API response.
+	 *
+	 * @param mixed  $body     Decoded response body.
+	 * @param string $fallback Message to use when the response has none.
+	 * @return string Error message.
+	 */
+	private function response_message( $body, $fallback ) {
+		$message = is_array( $body ) && isset( $body['message'] ) && is_string( $body['message'] ) ? sanitize_text_field( $body['message'] ) : '';
+
+		return '' !== $message ? $message : $fallback;
+	}
+
+	/**
 	 * Tests the API connection and reports the number of existing redirects.
 	 *
 	 * @return array{success:bool,message:string} Result of the connection test.
@@ -217,7 +281,7 @@ class CPRMK_Kinsta_API {
 			);
 		}
 
-		$error_message = isset( $body['message'] ) ? $body['message'] : __( 'Unknown error', 'creative-passenger-redirect-manager-for-kinsta' );
+		$error_message = $this->response_message( $body, __( 'Unknown error', 'creative-passenger-redirect-manager-for-kinsta' ) );
 
 		return array(
 			'success' => false,
@@ -284,9 +348,11 @@ class CPRMK_Kinsta_API {
 			return array();
 		}
 
+		$all_rules = array_map( array( $this, 'sanitize_rule' ), array_values( $all_rules ) );
+
 		$seen = array();
 		foreach ( $all_rules as $rule ) {
-			$seen[ $this->rule_key( $rule['from'] ?? '', $rule['domain'] ?? '' ) ] = true;
+			$seen[ $this->rule_key( $rule['from'], $rule['domain'] ) ] = true;
 		}
 
 		$limit          = 100;
@@ -327,7 +393,8 @@ class CPRMK_Kinsta_API {
 
 			$new_rules_count = 0;
 			foreach ( $page_rules as $rule ) {
-				$key = $this->rule_key( $rule['from'] ?? '', $rule['domain'] ?? '' );
+				$rule = $this->sanitize_rule( $rule );
+				$key  = $this->rule_key( $rule['from'], $rule['domain'] );
 
 				if ( ! isset( $seen[ $key ] ) ) {
 					$seen[ $key ] = true;
@@ -348,11 +415,11 @@ class CPRMK_Kinsta_API {
 		$timestamps       = $this->get_timestamps();
 
 		foreach ( $all_rules as $rule ) {
-			if ( ! is_array( $rule ) || ! isset( $rule['from'] ) ) {
+			if ( '' === $rule['from'] ) {
 				continue;
 			}
 
-			$key                = $this->rule_key( $rule['from'], $rule['domain'] ?? '' );
+			$key                = $this->rule_key( $rule['from'], $rule['domain'] );
 			$rule['created_at'] = $timestamps[ $key ]['created'] ?? 0;
 			$rule['updated_at'] = $timestamps[ $key ]['updated'] ?? 0;
 
@@ -466,7 +533,7 @@ class CPRMK_Kinsta_API {
 
 		return array(
 			'success' => false,
-			'message' => isset( $response_body['message'] ) ? $response_body['message'] : __( 'Unknown error', 'creative-passenger-redirect-manager-for-kinsta' ),
+			'message' => $this->response_message( $response_body, __( 'Unknown error', 'creative-passenger-redirect-manager-for-kinsta' ) ),
 		);
 	}
 
@@ -541,7 +608,7 @@ class CPRMK_Kinsta_API {
 
 		return array(
 			'success' => false,
-			'message' => isset( $response_body['message'] ) ? $response_body['message'] : __( 'Failed to update redirect', 'creative-passenger-redirect-manager-for-kinsta' ),
+			'message' => $this->response_message( $response_body, __( 'Failed to update redirect', 'creative-passenger-redirect-manager-for-kinsta' ) ),
 		);
 	}
 
@@ -648,7 +715,7 @@ class CPRMK_Kinsta_API {
 
 			if ( $status_code < 200 || $status_code >= 300 ) {
 				$body       = json_decode( wp_remote_retrieve_body( $response ), true );
-				$last_error = isset( $body['message'] ) ? $body['message'] : __( 'Failed to delete redirect(s)', 'creative-passenger-redirect-manager-for-kinsta' );
+				$last_error = $this->response_message( $body, __( 'Failed to delete redirect(s)', 'creative-passenger-redirect-manager-for-kinsta' ) );
 				break;
 			}
 

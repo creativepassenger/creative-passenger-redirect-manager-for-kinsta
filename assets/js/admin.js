@@ -697,7 +697,7 @@
 			var redirect = null;
 			var redirectIndex = -1;
 			for ( var i = 0; i < redirectsData.length; i++ ) {
-				if ( redirectsData[ i ].from === from && redirectsData[ i ].domain === domain ) {
+				if ( redirectsData[ i ].from === from && ( redirectsData[ i ].domain || '' ) === domain ) {
 					redirect = redirectsData[ i ];
 					redirectIndex = i;
 					break;

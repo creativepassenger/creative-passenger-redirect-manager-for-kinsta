@@ -16,20 +16,20 @@ Automatically creates server-level redirects in Kinsta when post or page slugs c
 
 Change the slug of a published post or page — in the block editor, the classic editor or via Quick Edit — and Creative Passenger Redirect Manager for Kinsta instantly creates a 301 redirect at server level in Kinsta. No manual work in MyKinsta, no forgotten redirects, no broken links.
 
-Because these redirects are resolved by Kinsta's servers before WordPress even loads, they're significantly faster than plugin-based redirects — for your visitors and for search engines.
+The redirects are resolved by Kinsta's servers, before WordPress loads.
 
 **Manage everything from wp-admin**
 
 * Add, edit and delete Kinsta redirect rules in a native WordPress list table — with search, sorting, bulk actions and pagination
 * Works with every permalink structure, including categories, dates and nested pages
-* Convert WordPress' own (slow) old-slug redirects to fast server-level redirects, individually or in bulk
+* Convert WordPress' own old-slug redirects to server-level redirects, individually or in bulk
 * Export all rules to CSV
 
 **Built for professionals**
 
 * Store your API key wherever fits your workflow — plugin settings, the Connectors screen or your server configuration
 * Automate redirect management via the REST API or WP-CLI thanks to WordPress Abilities
-* Optional fallback mode keeps WordPress' native redirects active as a safety net
+* Optional fallback mode lets WordPress record slug changes too, as a safety net
 
 **Requirements**
 
@@ -59,7 +59,7 @@ This service is provided by Kinsta Inc.: [terms of service](https://kinsta.com/l
 2. Activate the plugin through the Plugins screen in WordPress.
 3. Create an API key in MyKinsta (Company Settings → API Keys).
 4. Store the key on the Settings → Connectors screen (Kinsta connector), or enter it on the plugin's Settings tab.
-5. Go to Settings → Kinsta Redirects → Settings, fill in your Environment ID (use the "Parse URL" helper) and click "Test Connection".
+5. Go to Settings → Redirect Manager and open the Settings tab, fill in your Environment ID (use the "Parse URL" helper) and click "Test Connection".
 
 == Frequently Asked Questions ==
 
@@ -67,9 +67,9 @@ This service is provided by Kinsta Inc.: [terms of service](https://kinsta.com/l
 
 No. This is an independent plugin by Creative Passenger. Kinsta® is a registered trademark of Kinsta Inc.; this plugin is not affiliated with or endorsed by Kinsta Inc.
 
-= Why server-level redirects instead of a regular redirect plugin? =
+= What is a server-level redirect? =
 
-A regular redirect plugin needs WordPress to fully load before it can send the visitor to the new URL. Server-level redirects in Kinsta are resolved before any PHP runs. The result: faster redirects for visitors and less load on your site.
+A redirect rule that Kinsta's web server applies before WordPress and PHP run. You can also see and manage these rules in MyKinsta, under Redirects.
 
 = Where do I find my Environment ID? =
 
@@ -81,15 +81,15 @@ Yes. Slug changes are detected in the block editor, the classic editor and Quick
 
 = What happens to WordPress' own slug redirects? =
 
-By default the plugin disables WordPress' native slug redirects, because Kinsta handles them at server level. On the Advanced tab you can enable the WordPress fallback option to keep the native redirects active as a safety net in case the Kinsta API is temporarily unreachable.
+Redirects that WordPress recorded before you installed the plugin keep working. Until you have entered your API key and Environment ID, nothing changes and WordPress keeps handling slug changes itself. After that, new slug changes are redirected by Kinsta and WordPress no longer records them. Enable the WordPress fallback option on the Advanced tab if you want WordPress to record them as well, as a safety net in case the Kinsta API is temporarily unreachable.
 
 = Does creating the redirect slow down saving? =
 
-No. When a slug changes, the redirect job is queued and processed in the background right after the post is saved, so the editor stays fast. Until the rule reaches Kinsta (usually within seconds) the old URL is not redirected yet — enable the WordPress fallback option on the Advanced tab if you want WordPress to cover that brief window.
+No. When a slug changes, the redirect job is queued and processed in the background right after the post is saved, so saving does not wait for Kinsta. Until the rule reaches Kinsta (usually within seconds) the old URL is not redirected yet — enable the WordPress fallback option on the Advanced tab if you want WordPress to cover that brief window.
 
 = Does the plugin slow down my site? =
 
-No. The plugin only runs in the admin area and when a slug changes. On the front end it does nothing at all — redirects are handled entirely by Kinsta's servers.
+No. The plugin only does work in the admin area and when a slug changes. The redirects it creates are handled by Kinsta's servers.
 
 = Where is my API key stored? =
 
@@ -107,8 +107,8 @@ The plugin uses the first key it finds, in this order: the `KINSTA_API_KEY` envi
 * WordPress Abilities (create, list, delete redirects) for REST/CLI/AI-agent automation.
 * Optional WordPress fallback mode and configurable notice duration.
 * In-editor snackbar confirmation when a slug change creates a redirect in the block editor.
-* Slug-change redirects are created in the background, keeping post saves fast; failures surface as a persistent admin notice.
-* Live progress and confirmation notices on every admin screen while a redirect is created in the background — in the editor, after Quick Edit, and even when navigating away mid-creation.
+* Slug-change redirects are created in the background; failures surface as a persistent admin notice.
+* Progress and confirmation notices while a redirect is created in the background — in the editor, after Quick Edit, and when navigating away mid-creation.
 
 == Upgrade Notice ==
 

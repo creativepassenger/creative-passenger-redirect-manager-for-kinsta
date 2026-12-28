@@ -160,22 +160,27 @@ class CPRMK_Admin {
 	 * Enqueues the live notices script for users who can trigger slug changes.
 	 *
 	 * The script shows a progress notice while a queued redirect job is
-	 * being created in the background and replaces it with the result. This
-	 * covers Quick Edit saves and navigating to any admin page while a job
-	 * is still running. It only calls the server on page load when a job is
-	 * pending, so ordinary admin page views cost no extra request. The block
-	 * editor has its own integration.
+	 * being created in the background and replaces it with the result. It
+	 * only loads on the post list screens, where Quick Edit can change a
+	 * slug, and on other screens while a job of this user is still running.
+	 * The block editor has its own integration.
 	 *
 	 * @return void
 	 */
 	private function enqueue_notices_assets() {
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! $this->api->is_configured() || ! current_user_can( 'edit_posts' ) ) {
 			return;
 		}
 
 		$screen = get_current_screen();
 
 		if ( $screen && $screen->is_block_editor() ) {
+			return;
+		}
+
+		$pending = $this->plugin->has_pending_redirect_job( get_current_user_id() );
+
+		if ( ! $pending && ( ! $screen || 'edit' !== $screen->base ) ) {
 			return;
 		}
 
@@ -194,7 +199,7 @@ class CPRMK_Admin {
 			'var cprmkNoticesConfig = ' . wp_json_encode(
 				array(
 					'nonce'          => wp_create_nonce( 'cprmk_get_pending_notice' ),
-					'pending'        => $this->plugin->has_pending_redirect_job( get_current_user_id() ),
+					'pending'        => $pending,
 					'noticeDuration' => (int) $settings['notice_duration'],
 					'prefix'         => __( 'Kinsta Redirect:', 'creative-passenger-redirect-manager-for-kinsta' ),
 					'creating'       => __( 'Creating server-level redirect in Kinsta…', 'creative-passenger-redirect-manager-for-kinsta' ),
@@ -214,6 +219,10 @@ class CPRMK_Admin {
 	 * @return void
 	 */
 	public function enqueue_editor_assets() {
+		if ( ! $this->api->is_configured() ) {
+			return;
+		}
+
 		wp_enqueue_script(
 			'cprmk-editor',
 			CPRMK_PLUGIN_URL . 'assets/js/editor.js',
@@ -736,11 +745,11 @@ class CPRMK_Admin {
 									name="<?php echo esc_attr( CPRMK_SETTINGS_OPTION ); ?>[native_fallback]"
 									value="1"
 									<?php checked( ! empty( $settings['native_fallback'] ) ); ?>>
-								<?php esc_html_e( 'Keep WordPress native slug redirects enabled as a safety net', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
+								<?php esc_html_e( 'Let WordPress record slug changes too, as a safety net', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
 							</label>
 							<p class="description">
-								<?php esc_html_e( 'By default this plugin disables WordPress native slug redirects and handles them via Kinsta for maximum performance; existing old slug entries can be converted on the WordPress Redirects tab.', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
-								<?php esc_html_e( 'When enabled, WordPress keeps redirecting old slugs itself, so visitors still reach the right page even if the Kinsta API is temporarily unreachable.', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
+								<?php esc_html_e( 'Once the Kinsta API is configured, new slug changes are redirected by Kinsta and WordPress no longer records them. Redirects that WordPress recorded earlier keep working; you can convert them on the WordPress Redirects tab.', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
+								<?php esc_html_e( 'When enabled, WordPress also records new slug changes, so visitors still reach the right page even if the Kinsta API is temporarily unreachable.', 'creative-passenger-redirect-manager-for-kinsta' ); ?>
 							</p>
 						</fieldset>
 					</td>
@@ -810,12 +819,12 @@ class CPRMK_Admin {
 			<h2><?php esc_html_e( 'Automatic Redirect Creation', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
 			<ul class="ul-disc">
 				<li><?php esc_html_e( 'When you change the slug of a post/page, a 301 redirect is automatically created', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
-				<li><?php esc_html_e( 'Redirect creation runs in the background, so saving posts stays fast', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
+				<li><?php esc_html_e( 'Redirect creation runs in the background, so saving a post does not wait for Kinsta', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 				<li><?php esc_html_e( 'Works with both the regular post editor AND Quick Edit', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
-				<li><?php esc_html_e( 'The redirect is created at server-level in Kinsta (very fast)', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
+				<li><?php esc_html_e( 'The redirect is created at server level in Kinsta', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 				<li><?php esc_html_e( 'The redirect works both WITH and WITHOUT trailing slash', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 				<li><?php esc_html_e( 'You receive a notification when a redirect is created', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
-				<li><?php esc_html_e( 'WordPress native redirects are disabled by default; enable the fallback option on the Advanced tab to keep them as a safety net', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
+				<li><?php esc_html_e( 'Redirects that WordPress recorded earlier keep working; enable the fallback option on the Advanced tab to let WordPress record new slug changes too', 'creative-passenger-redirect-manager-for-kinsta' ); ?></li>
 			</ul>
 
 			<h2><?php esc_html_e( 'Getting Started', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
@@ -836,7 +845,7 @@ class CPRMK_Admin {
 			</ol>
 
 			<h2><?php esc_html_e( 'WordPress Redirects', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
-			<p><?php esc_html_e( 'The WordPress Redirects tab lists old slug entries stored by WordPress itself — created before this plugin took over redirect handling, or while the WordPress fallback on the Advanced tab is enabled. You can convert them to Kinsta server-level redirects or delete them; with the fallback disabled, new entries are no longer created.', 'creative-passenger-redirect-manager-for-kinsta' ); ?></p>
+			<p><?php esc_html_e( 'The WordPress Redirects tab lists old slug entries stored by WordPress itself — created before this plugin took over redirect handling, or while the WordPress fallback on the Advanced tab is enabled. You can convert them to Kinsta server-level redirects or delete them; with the fallback disabled, no new entries are created once the Kinsta API is configured.', 'creative-passenger-redirect-manager-for-kinsta' ); ?></p>
 
 			<h2><?php esc_html_e( 'Automation & AI Agents', 'creative-passenger-redirect-manager-for-kinsta' ); ?></h2>
 			<p><?php esc_html_e( 'This plugin registers WordPress Abilities (create, list and delete redirects), so administrators can also manage redirects through the REST API, WP-CLI tooling or MCP-connected AI agents.', 'creative-passenger-redirect-manager-for-kinsta' ); ?></p>

@@ -74,8 +74,8 @@ final class CPRMK_Plugin {
 		// Slug-change detection: block editor, classic editor and Quick Edit.
 		add_action( 'post_updated', array( $this, 'check_slug_change' ), 10, 3 );
 
-		// Optionally disable WordPress native slug redirects.
-		add_action( 'init', array( $this, 'maybe_disable_wp_redirects' ) );
+		// Let Kinsta take over new slug changes; runs before core records the old slug.
+		add_action( 'post_updated', array( $this, 'maybe_stop_recording_old_slugs' ), 1 );
 
 		// Background processing of queued redirect jobs.
 		add_action( 'cprmk_process_redirect_queue', array( $this, 'process_redirect_queue' ) );
@@ -155,22 +155,21 @@ final class CPRMK_Plugin {
 	}
 
 	/**
-	 * Disables the WordPress native slug redirects unless fallback mode is on.
+	 * Stops WordPress from recording old slugs that Kinsta redirects instead.
 	 *
-	 * With the "Keep WordPress fallback redirects" setting enabled, core keeps
-	 * creating `_wp_old_slug` entries and redirecting, acting as a safety net
-	 * whenever the Kinsta API is unreachable.
+	 * Only applies when the Kinsta credentials are configured and the
+	 * WordPress fallback setting is off. Old slugs that WordPress recorded
+	 * earlier always keep redirecting: wp_old_slug_redirect() stays hooked.
 	 *
 	 * @return void
 	 */
-	public function maybe_disable_wp_redirects() {
+	public function maybe_stop_recording_old_slugs() {
 		$settings = cprmk_get_settings();
 
-		if ( ! empty( $settings['native_fallback'] ) ) {
+		if ( ! empty( $settings['native_fallback'] ) || ! $this->api->is_configured() ) {
 			return;
 		}
 
-		remove_action( 'template_redirect', 'wp_old_slug_redirect' );
 		remove_action( 'post_updated', 'wp_check_for_changed_slugs', 12 );
 	}
 
@@ -199,6 +198,11 @@ final class CPRMK_Plugin {
 		}
 
 		if ( ! is_post_type_viewable( $post_after->post_type ) ) {
+			return;
+		}
+
+		// Without credentials WordPress keeps handling slug changes itself.
+		if ( ! $this->api->is_configured() ) {
 			return;
 		}
 

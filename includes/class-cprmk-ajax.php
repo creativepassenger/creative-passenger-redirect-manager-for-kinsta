@@ -286,7 +286,7 @@ class CPRMK_Ajax {
 			wp_send_json_error( array( 'message' => __( 'Missing required data', 'creative-passenger-redirect-manager-for-kinsta' ) ) );
 		}
 
-		$old_redirect = $this->sanitize_rule( $old_raw );
+		$old_redirect = $this->api->sanitize_rule( $old_raw );
 
 		$new_redirect = array(
 			'domain' => $old_redirect['domain'],
@@ -302,31 +302,6 @@ class CPRMK_Ajax {
 		}
 
 		wp_send_json_error( array( 'message' => $result['message'] ) );
-	}
-
-	/**
-	 * Sanitizes a redirect rule received from the browser.
-	 *
-	 * @param array $rule Raw rule data.
-	 * @return array Sanitized rule containing only known fields.
-	 */
-	private function sanitize_rule( $rule ) {
-		$sanitized = array(
-			'domain' => isset( $rule['domain'] ) ? sanitize_text_field( $rule['domain'] ) : '',
-			'from'   => isset( $rule['from'] ) ? cprmk_sanitize_path( $rule['from'] ) : '',
-			'to'     => isset( $rule['to'] ) ? esc_url_raw( $rule['to'] ) : '',
-			'type'   => ( isset( $rule['type'] ) && 'redirect' === $rule['type'] ) ? 'redirect' : 'permanent',
-		);
-
-		$geo_fields = array( 'traffic_from_country', 'traffic_from_country_name', 'traffic_from_city', 'displayed_location' );
-
-		foreach ( $geo_fields as $field ) {
-			if ( isset( $rule[ $field ] ) && is_string( $rule[ $field ] ) ) {
-				$sanitized[ $field ] = sanitize_text_field( $rule[ $field ] );
-			}
-		}
-
-		return $sanitized;
 	}
 
 	/**

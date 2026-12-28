@@ -3,7 +3,7 @@ Contributors: wimkroegman
 Tags: redirects, kinsta, 301, slug, seo
 Requires at least: 7.0
 Tested up to: 7.2
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -97,6 +97,14 @@ The plugin uses the first key it finds, in this order: the `KINSTA_API_KEY` envi
 
 == Changelog ==
 
+= 1.0.1 =
+* Redirects that WordPress recorded before the plugin was installed now keep working.
+* WordPress keeps handling slug changes itself until the Kinsta API key and Environment ID are entered.
+* Redirect rules and error messages from the Kinsta API are sanitized before they are stored or shown.
+* Rules without a domain can be found again when editing them in the redirects list.
+* The notices script only loads on post list screens and while a redirect is being created.
+* Clearer descriptions in the readme and on the settings screen.
+
 = 1.0.0 =
 * Initial public release.
 * Automatic 301 redirects on slug changes (block editor, classic editor and Quick Edit), correct for every permalink structure. Changing a slug back updates the existing rule instead of creating a redirect loop. Older redirects are pointed straight at the new URL, so visitors never pass through a redirect chain.
@@ -111,6 +119,9 @@ The plugin uses the first key it finds, in this order: the `KINSTA_API_KEY` envi
 * Progress and confirmation notices while a redirect is created in the background — in the editor, after Quick Edit, and when navigating away mid-creation.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Redirects that WordPress recorded earlier keep working, and data from the Kinsta API is sanitized.
 
 = 1.0.0 =
 Initial public release.

@@ -11,7 +11,7 @@
  * Plugin Name:       Creative Passenger Redirect Manager for Kinsta
  * Plugin URI:        https://creativepassenger.com/wordpress-plugins/creative-passenger-redirect-manager-for-kinsta/
  * Description:       Automatically creates server-level redirects in Kinsta when WordPress post/page slugs are changed. Manage all your redirects from one place.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 7.0
  * Requires PHP:      8.1
  * Author:            Creative Passenger
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'CPRMK_VERSION', '1.0.0' );
+define( 'CPRMK_VERSION', '1.0.1' );
 define( 'CPRMK_PLUGIN_FILE', __FILE__ );
 define( 'CPRMK_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CPRMK_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
